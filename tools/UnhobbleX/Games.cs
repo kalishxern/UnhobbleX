@@ -229,7 +229,9 @@ namespace UnhobbleX
         public static List<string> CustomFolders()
         {
             var l = new List<string>();
-            foreach (var file in new[] { SettingsFile })
+            // Setup saves its list next to the exe. An installed copy without administrator rights reads that list too.
+            string setup = DataFolder.InAccount ? Path.Combine(DataFolder.ExeFolder, DataFolder.Name, "folders.txt") : null;
+            foreach (var file in new[] { SettingsFile, setup })
                 try { if (File.Exists(file)) foreach (var s in File.ReadAllLines(file)) if (s.Trim().Length > 0) AddUnique(l, s.Trim()); } catch (Exception) { }
             return l;
         }
@@ -2238,8 +2240,14 @@ namespace UnhobbleX
         {
             if (MessageBox.Show(this, "Windows does not let this program write into the game's folder.\n\nRestart UnhobbleX as administrator and try again?", "Administrator rights needed",
                                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            // The panel with administrator rights selects its own data folder. It must not get the account folder.
+            bool account = DataFolder.InAccount;
+            if (account) Environment.SetEnvironmentVariable(DataFolder.Variable, null);
             try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--games") { Verb = "runas", UseShellExecute = true }); Application.Exit(); }
-            catch (Exception) { Say("Not restarted (administrator rights were not granted).", Bad); }
+            catch (Exception) {
+                if (account) Environment.SetEnvironmentVariable(DataFolder.Variable, DataFolder.Root);
+                Say("Not restarted (administrator rights were not granted).", Bad);
+            }
         }
 
         internal static ProcessStartInfo PlayStartInfo(GameInfo g) {

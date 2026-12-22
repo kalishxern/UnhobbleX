@@ -23,10 +23,42 @@ namespace UnhobbleX
         // Run from inside a ZIP, Windows and archivers unpack the exe into the temp folder, and everything saved there is lost later.
         internal static bool InTemp(string folder)
         {
+            try { return Inside(folder, Path.GetTempPath()); } catch (Exception) { return false; }
+        }
+        static bool Inside(string folder, string parent)
+        {
             try {
-                string temp = Path.GetFullPath(Path.GetTempPath()).TrimEnd('\\') + "\\";
-                return (Path.GetFullPath(folder).TrimEnd('\\') + "\\").StartsWith(temp, StringComparison.OrdinalIgnoreCase);
+                if (string.IsNullOrEmpty(parent)) return false;
+                string top = Path.GetFullPath(parent).TrimEnd('\\') + "\\";
+                return (Path.GetFullPath(folder).TrimEnd('\\') + "\\").StartsWith(top, StringComparison.OrdinalIgnoreCase);
             } catch (Exception) { return false; }
+        }
+        static bool InProgramFiles(string folder)
+        {
+            return Inside(folder, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))
+                || Inside(folder, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
+        }
+
+        // Under Program Files, an account without administrator rights cannot write next to the exe. It saves in
+        // %LOCALAPPDATA%\UnhobbleX instead. The test scripts also use that folder when they run alone.
+        static string AccountFolder
+        {
+            get {
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                return local.Length == 0 ? null : Path.Combine(local, "UnhobbleX");
+            }
+        }
+        // True when an installed copy uses the account folder. Then the list of game folders next to the exe counts too.
+        internal static bool InAccount { get { return InProgramFiles(ExeFolder) && string.Equals(Root, AccountFolder, StringComparison.OrdinalIgnoreCase); } }
+
+        // Selects the account folder for a copy under Program Files that cannot save next to the exe. False in each other case.
+        // A process that can write next to the exe keeps that folder and does not read the account folder.
+        internal static bool UseAccountFolder()
+        {
+            string mine = AccountFolder;
+            if (Override != null || mine == null || !InProgramFiles(ExeFolder) || CanWrite(Path.Combine(ExeFolder, Name)) || !CanWrite(mine)) return false;
+            root = mine;
+            return true;
         }
         internal static bool CanWrite(string folder)
         {
@@ -43,6 +75,8 @@ namespace UnhobbleX
         {
             if (Override == null) {
                 string exe = ExeFolder, problem = null; bool writable = CanWrite(Root);
+                // An installed copy saves in the account folder, with no warning.
+                if (!writable && AppFiles.Root != null && !InTemp(exe)) writable = UseAccountFolder();
                 if (InTemp(exe))
                     problem = "UnhobbleX is running from a temporary folder, probably straight from inside the ZIP file.\n\n"
                         + "Extract the ZIP to a folder of your own first (right-click it > Extract All), then run UnhobbleX.exe from there. "

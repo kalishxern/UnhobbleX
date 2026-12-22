@@ -11,6 +11,8 @@
     <packageSourceUrl>https://github.com/kalishxern/UnhobbleX/tree/windows-setup-full/packaging</packageSourceUrl>
     <bugTrackerUrl>https://github.com/kalishxern/UnhobbleX/issues</bugTrackerUrl>
     <licenseUrl>https://github.com/villevu/UnhobbleX/blob/main/LICENSE</licenseUrl>
+    <iconUrl>https://cdn.jsdelivr.net/gh/kalishxern/UnhobbleX@f2f243af942ccedb8e16d4abae4d7a5fee52fd08/assets/branding/unhobblex.png</iconUrl>
+    <releaseNotes>https://github.com/kalishxern/UnhobbleX/releases/tag/unofficial-@VERSION@</releaseNotes>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <tags>unhobblex physx games unofficial</tags>
     <summary>Unofficial UnhobbleX build. The install step sets up the supported PhysX games.</summary>

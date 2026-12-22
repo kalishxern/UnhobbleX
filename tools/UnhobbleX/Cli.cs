@@ -112,9 +112,11 @@ namespace UnhobbleX
 
         // The panel asks before it keeps its data in a temporary folder. A command has nobody to ask, so it does this by itself.
         // The data folder must be chosen before DataFolder.Root is read for the first time.
+        // An installed copy uses the account folder before the temporary folder, as the panel does.
         static void PrepareDataFolder()
         {
-            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(DataFolder.Variable)) && !DataFolder.CanWrite(Path.Combine(DataFolder.ExeFolder, DataFolder.Name)))
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(DataFolder.Variable)) && !DataFolder.CanWrite(Path.Combine(DataFolder.ExeFolder, DataFolder.Name))
+                && !DataFolder.UseAccountFolder())
                 Environment.SetEnvironmentVariable(DataFolder.Variable, Path.Combine(Path.GetTempPath(), DataFolder.Name));
             Environment.SetEnvironmentVariable(DataFolder.Variable, DataFolder.Root);
         }

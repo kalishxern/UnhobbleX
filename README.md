@@ -25,7 +25,7 @@ This tool is a work in progress. So far I have been testing it on my Intel iGPU 
 
 **Setup program:** If the release lists `UnhobbleX-Setup-<version>.exe`, you can use it for steps 1, 3 and 4. Close your games, run the file and click **Install**. Setup installs UnhobbleX in Program Files, sets up every supported game that it finds and adds an entry in Apps and Features. To install the panel only, clear **Set up all supported games**.
 
-Setup finds the games of the Windows account that runs it. It looks in the same places as the panel, and in the first two folder levels of each local drive, for example `H:\Mafia II`. It saves the folder of each game that it finds, so the panel shows the game too. If Setup finds no game, it says so. Then add the game in the panel with **Browse for Game Folder...**.
+Setup finds the games of the Windows account that runs it. It looks in the same places as the panel, and in the first two folder levels of each local drive, for example `H:\Mafia II`. It saves the folder of each game that it finds, so the panel shows the game too. Without administrator rights, the panel saves your settings in `%LOCALAPPDATA%\UnhobbleX`. If Setup finds no game, it says so. Then add the game in the panel with **Browse for Game Folder...**.
 
 If Windows asks for the password of another account, use the panel instead. Do steps 2 and 5 yourself.
 
@@ -127,9 +127,9 @@ Files, scripts and logs still use the internal mode names off, exact, enhanced a
 
 **Remove:** close the game and choose **Details → Remove UnhobbleX**. This restores the original loader (or removes the one UnhobbleX added), along with the private PhysX copies and bridges it installed. Shared SDKs and other mods are left alone. PhysX effects that setup turned on stay on; the previous settings files are kept next to them as `.unhobblex.bak` if you want to go back.
 
-**Remove completely:** press **Remove all** on the Games page first, then delete the UnhobbleX folder. The ZIP keeps nothing in AppData or the registry. In the game folders, Remove leaves only its backup of the original loader (`PhysXLoader.dll.orig`) and the `.unhobblex.bak` settings copies. If you set PhysX to the CPU for UnhobbleX, you can switch it back in NVIDIA Control Panel.
+**Remove completely:** press **Remove all** on the Games page first, then delete the UnhobbleX folder. The ZIP keeps nothing in AppData or the registry, unless you extract it under Program Files. In the game folders, Remove leaves only its backup of the original loader (`PhysXLoader.dll.orig`) and the `.unhobblex.bak` settings copies. If you set PhysX to the CPU for UnhobbleX, you can switch it back in NVIDIA Control Panel.
 
-**Remove after the setup program:** open **Apps and Features**, choose UnhobbleX and click **Uninstall**. The uninstaller puts the original files back in every game first. It asks before it deletes `UnhobbleX-data`. The setup program writes one uninstall entry in the registry. Nothing else of UnhobbleX writes there.
+**Remove after the setup program:** open **Apps and Features**, choose UnhobbleX and click **Uninstall**. The uninstaller puts the original files back in every game first. It asks before it deletes `UnhobbleX-data` and keeps `%LOCALAPPDATA%\UnhobbleX`. If you added a game folder in the panel, remove UnhobbleX from that game before you uninstall. The setup program writes one uninstall entry in the registry. Nothing else of UnhobbleX writes there.
 
 Steam's Verify can replace the loader with the original; just run setup again afterwards. If setup reports a failure, don't assume it worked: check that game's row, then retry, update or remove.
 

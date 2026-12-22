@@ -2826,26 +2826,28 @@ namespace UnhobbleX
         }
 
         [STAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
             // A command (--setup-all, --list and so on) runs with no window, before the panel starts. See Cli.cs.
-            if (Cli.Wants(args)) { Environment.ExitCode = Cli.Run(args); return; }
+            // Main returns the exit code. Wine Mono drops Environment.ExitCode when Main returns void.
+            if (Cli.Wants(args)) return Cli.Run(args);
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             // Previews are intentionally independent of the user's running panel.
-            if (Array.IndexOf(args,"--demo") >= 0 || Array.IndexOf(args,"--shot") >= 0) { RunPanel(args); return; }
+            if (Array.IndexOf(args,"--demo") >= 0 || Array.IndexOf(args,"--shot") >= 0) { RunPanel(args); return Environment.ExitCode; }
             using (startupGate = new System.Threading.Mutex(false,@"Local\UnhobbleX.PanelStartup"))
             {
                 try {
                     try { ownsStartupGate=startupGate.WaitOne(10000); }
                     catch (System.Threading.AbandonedMutexException) { ownsStartupGate=true; }
-                    if (!ownsStartupGate) { MessageBox.Show("Another control panel is starting. Try opening it again shortly.","UnhobbleX"); Environment.ExitCode=1; return; }
-                    if (!LaunchGuard.Prepare()) { Environment.ExitCode=1; return; }
-                    if (Array.IndexOf(args,"--prepare-launch") >= 0) return;
-                    if (!DataFolder.CheckAtStartup()) { Environment.ExitCode=1; return; }
+                    if (!ownsStartupGate) { MessageBox.Show("Another control panel is starting. Try opening it again shortly.","UnhobbleX"); return 1; }
+                    if (!LaunchGuard.Prepare()) return 1;
+                    if (Array.IndexOf(args,"--prepare-launch") >= 0) return Environment.ExitCode;
+                    if (!DataFolder.CheckAtStartup()) return 1;
                     RunPanel(args);
                 }
                 finally { ReleaseStartupGate(); }
             }
+            return Environment.ExitCode;
         }
         static void RunPanel(string[] args)
         {

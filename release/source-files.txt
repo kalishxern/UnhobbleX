@@ -138,6 +138,7 @@ tools/UnhobbleX/build.sh
 installer/UnhobbleX-Setup.nsi
 installer/build.sh
 packaging/make-package.sh
+packaging/test-linux.sh
 packaging/chocolatey/unhobblex-unofficial.nuspec
 packaging/chocolatey/tools/chocolateyInstall.ps1
 packaging/chocolatey/tools/chocolateyUninstall.ps1

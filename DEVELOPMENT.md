@@ -53,9 +53,9 @@ Release builds stay on Visual Studio, because the exe of `mcs` is not the same a
 1. Build the program: `tools/UnhobbleX/build.sh /tmp/UnhobbleX.exe`.
 2. Run `packaging/make-package.sh <official release ZIP> /tmp/UnhobbleX.exe 0.0.1.1 <output folder>`.
 3. Publish the new ZIP as a prerelease with the tag `unofficial-0.0.1.1`. Enable Issues in your repository for problem reports.
-4. On Windows, test both packages from the output folder. For Chocolatey, run `choco pack` in the `chocolatey` folder. Then run `choco install unhobblex-unofficial --source .`.
+4. Test the ZIP under Wine: `packaging/test-linux.sh <output folder>/UnhobbleX-0.0.1.1-unofficial-windows.zip`. The test uses a new Wine prefix and a fake game. It does not run the PowerShell files.
 5. Scoop: copy `scoop/unhobblex-unofficial.json` to the `bucket` folder of your bucket repository.
-6. Chocolatey: run `choco push` with your API key.
+6. Chocolatey: in the `chocolatey` folder, run `choco pack`, then `choco push` with your API key. On Linux, the image `chocolatey/choco:latest-linux` has `choco`.
 
 The Scoop package installs in the Scoop folder and keeps `UnhobbleX-data` across updates. Scoop runs without administrator rights, so setup of a game in a protected folder can fail. The Chocolatey package installs in `%ProgramFiles%\UnhobbleX`. The panel warning of the setup program also applies there. Both packages run `--setup-all` after the install and `--remove-all` before the removal.
 

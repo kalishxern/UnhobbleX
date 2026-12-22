@@ -1,0 +1,21 @@
+{
+    "version": "@VERSION@",
+    "description": "Unofficial UnhobbleX build with a command line that sets up all supported PhysX games",
+    "homepage": "https://github.com/kalishxern/UnhobbleX",
+    "license": "MIT",
+    "url": "@URL@",
+    "hash": "@SHA256@",
+    "persist": "UnhobbleX-data",
+    "shortcuts": [
+        ["UnhobbleX.exe", "UnhobbleX"]
+    ],
+    "post_install": [
+        "$run = Start-Process -FilePath \"$dir\\UnhobbleX.exe\" -ArgumentList '--setup-all' -Wait -PassThru",
+        "if ($run.ExitCode -eq 3) { warn 'UnhobbleX found no supported game. Add one in the panel with Browse for Game Folder.' }",
+        "elseif ($run.ExitCode -ne 0) { warn \"UnhobbleX did not set up every game. Read $dir\\UnhobbleX-data\\setup.log.\" }"
+    ],
+    "pre_uninstall": [
+        "$run = Start-Process -FilePath \"$dir\\UnhobbleX.exe\" -ArgumentList '--remove-all' -Wait -PassThru",
+        "if ($run.ExitCode -ne 0) { abort \"UnhobbleX did not restore every game. Close your games and try again. Read $dir\\UnhobbleX-data\\setup.log.\" }"
+    ]
+}

@@ -18,6 +18,47 @@ For a noninteractive build use `BuildAll.bat --no-pause`. It builds the loader f
 
 No NVIDIA SDK or game binaries are needed to build the public application. The SDK-based simulator and game integration harnesses used during research are not included in this minimal export. Their absence means the public checks below do not certify every physics path.
 
+## Building the setup program
+
+The setup program is an NSIS installer: `installer/UnhobbleX-Setup.nsi`. It copies UnhobbleX to Program Files and runs `UnhobbleX.exe --setup-all` to set up every supported game. Its uninstaller runs `UnhobbleX.exe --remove-all` first. The command line is in `tools/UnhobbleX/Cli.cs`. It calls the same `Installer` code as the Games page, so both do the same work.
+
+The command line finds games like the Games page does. It also looks in the first two folder levels of each local drive, for games in a plain folder such as `H:\Mafia II`. `--setup-all` saves a folder that it finds in `folders.txt`, the list of Browse for Game Folder. The search stops after 30 seconds. It skips network drives, because Windows hides them from a program that runs as administrator.
+
+The setup program packs a package folder. The folder has the layout of the release ZIP. Setup copies `UnhobbleX.exe`, `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES.txt` and the `UnhobbleX-files` folder from it. Build the release from this source, so that `UnhobbleX.exe` has the command line.
+
+`installer/build.sh <package folder> [output file]` builds the setup program with `makensis`. It reads the version from `release.json` in the package folder. Without that file, set `VERSION` and `FILE_VERSION`. The script needs only `makensis`, `sed` and `dirname`.
+
+To build the setup program on Windows:
+
+1. Install NSIS 3.
+2. Build the release with `tools/release.py` (see Prepare a local release candidate). Unpack `UnhobbleX-<version>-windows.zip`. The folder inside it is the package folder.
+3. Run `makensis /DPACKAGE=<full path of the package folder> /DVERSION=<version> /DOUTFILE=<full path of the output file> installer\UnhobbleX-Setup.nsi`.
+
+To build everything on NixOS or another Linux:
+
+1. Open a shell with the tools: `nix-shell -p mono nsis unzip`.
+2. Build the panel with `tools/UnhobbleX/build.sh /tmp/UnhobbleX.exe`.
+3. Unzip the release ZIP that matches your source. The folder inside it is the package folder.
+4. Copy `/tmp/UnhobbleX.exe` over `UnhobbleX.exe` in the package folder.
+5. Run `installer/build.sh <package folder>`.
+
+`tools/UnhobbleX/build.sh` uses Mono `mcs` with the sources and switches of `build.bat`. It compiles against the reference assemblies of Mono, a folder such as `lib/mono/4.8-api`. Then the exe binds to the same .NET Framework methods and types as the exe of `csc`. Set `UNHOBBLEX_REFERENCES` to use another folder. Without the reference assemblies, `mcs` binds `s.TrimEnd('\\')` to `String.TrimEnd(char)`. .NET Framework does not have that method, so the exe stops on Windows with a MissingMethodException.
+
+Release builds stay on Visual Studio, because the exe of `mcs` is not the same as the exe of `csc`. For example, it has no application manifest. The setup program is not signed, so SmartScreen shows a warning when a user starts it.
+
+## Unofficial packages
+
+`packaging/` holds a Scoop manifest and a Chocolatey package for a build of this source. The UnhobbleX authors do not publish or support them.
+
+1. Build the program: `tools/UnhobbleX/build.sh /tmp/UnhobbleX.exe`.
+2. Run `packaging/make-package.sh <official release ZIP> /tmp/UnhobbleX.exe 0.0.1.1 <output folder>`.
+3. Publish the new ZIP as a prerelease with the tag `unofficial-0.0.1.1`. Enable Issues in your repository for problem reports.
+4. On Windows, test both packages from the output folder. For Chocolatey, run `choco pack` in the `chocolatey` folder. Then run `choco install unhobblex-unofficial --source .`.
+5. Scoop: copy `scoop/unhobblex-unofficial.json` to the `bucket` folder of your bucket repository.
+6. Chocolatey: run `choco push` with your API key.
+
+The Scoop package installs in the Scoop folder and keeps `UnhobbleX-data` across updates. Scoop runs without administrator rights, so setup of a game in a protected folder can fail. The Chocolatey package installs in `%ProgramFiles%\UnhobbleX`. The panel warning of the setup program also applies there. Both packages run `--setup-all` after the install and `--remove-all` before the removal.
+
 ## Source layout
 
 | Path | Purpose |
@@ -41,6 +82,8 @@ The panel keeps everything of its own in `UnhobbleX-data` next to `UnhobbleX.exe
 - The panel embeds only its icon and sounds. It never writes programs or scripts out of itself, because Windows Defender's machine-learning detection flagged a build that did (a "dropper" pattern). The loader, the scene scripts and the mini-game ship as plain files in `UnhobbleX-files` next to the exe, in this repository's own layout (`loader/`, `scripts/`, `tools/`, `playground/build/`, `assets/`). `AppFiles` in `DataFolder.cs` finds that folder, or, for a panel built in a checkout (`tools/UnhobbleX` or `dist`), the repository root above it. `tools/release.py` builds the folder: the scene files are the `SceneFiles` list in `Scenes.cs` plus `scripts/takes/*.json`, and the mini-game files are `MINIGAME_FILES`.
 - `tools/me_quick_launch.ps1` is in this repository but not in either download (`REPOSITORY_ONLY` in `tools/release.py`): it starts Mirror's Edge suspended and edits its start-up code in memory so the game accepts a starting map, and antivirus heuristics flag a script that does that. The panel lists it in `OptionalSceneFiles`. Without it the Mirror's Edge scenes start at the main menu (`ME_TestMode3.ps1` sets the window size in `TdEngine.ini` for the run instead) and the flyby benchmark is unavailable; dropping it into `UnhobbleX-files\tools` turns both back on.
 - A panel running as administrator copies the scene scripts into an administrators-only `%ProgramData%\UnhobbleX` and runs them from there, so another program can't swap them, and deletes that copy when it closes.
+- The setup program installs in `%ProgramFiles%\UnhobbleX`, so only administrators can write in `UnhobbleX-data`. Setup does not change that, because an elevated panel reads the custom game folder list and the settings from that folder. A panel that starts as a standard user shows its warning about a folder that it cannot write. To keep settings, the user can choose a folder that the user owns on the directory page of Setup. Then any program that runs as that user can replace `UnhobbleX.exe`, and Setup runs that file as administrator.
+- The setup program also writes one uninstall entry (`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\UnhobbleX`) and the Start menu shortcuts. `--setup-all` and `--remove-all` write `UnhobbleX-data\setup.log`, or `%TEMP%\UnhobbleX-setup.log` when the program cannot write in the data folder. They never write in `%ProgramData%\UnhobbleX`, because the panel accepts that folder only when it is private to administrators. The log also lists the data folder, the drives, the Steam libraries and the saved folders. For each game that it finds, it lists the size and SHA-256 of the exe.
 
 ## Mini-game tab
 

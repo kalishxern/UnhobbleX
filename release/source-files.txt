@@ -120,6 +120,7 @@ release/verify_resources.ps1
 tools/GamePaths.ps1
 tools/UnhobbleX/BenchmarkVideo.cs
 tools/UnhobbleX/Benchmarks.cs
+tools/UnhobbleX/Cli.cs
 tools/UnhobbleX/Cores.cs
 tools/UnhobbleX/DataFolder.cs
 tools/UnhobbleX/Games.cs
@@ -133,6 +134,14 @@ tools/UnhobbleX/UnhobbleX.cs
 tools/UnhobbleX/Scenes.cs
 tools/UnhobbleX/Shortcuts.cs
 tools/UnhobbleX/build.bat
+tools/UnhobbleX/build.sh
+installer/UnhobbleX-Setup.nsi
+installer/build.sh
+packaging/make-package.sh
+packaging/chocolatey/unhobblex-unofficial.nuspec
+packaging/chocolatey/tools/chocolateyInstall.ps1
+packaging/chocolatey/tools/chocolateyUninstall.ps1
+packaging/scoop/unhobblex-unofficial.json
 tools/PhysXCallCapture.cs
 tools/SceneDisplay.ps1
 tools/audit_public_release.py

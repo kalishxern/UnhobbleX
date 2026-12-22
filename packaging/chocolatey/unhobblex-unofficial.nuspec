@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>unhobblex-unofficial</id>
+    <version>@VERSION@</version>
+    <title>UnhobbleX (unofficial build)</title>
+    <authors>UnhobbleX authors</authors>
+    <owners>kalishxern</owners>
+    <projectUrl>https://github.com/villevu/UnhobbleX</projectUrl>
+    <projectSourceUrl>https://github.com/kalishxern/UnhobbleX/tree/windows-setup-full</projectSourceUrl>
+    <packageSourceUrl>https://github.com/kalishxern/UnhobbleX/tree/windows-setup-full/packaging</packageSourceUrl>
+    <bugTrackerUrl>https://github.com/kalishxern/UnhobbleX/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/villevu/UnhobbleX/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>unhobblex physx games unofficial</tags>
+    <summary>Unofficial UnhobbleX build. The install step sets up the supported PhysX games.</summary>
+    <description>This is an unofficial build of UnhobbleX. The UnhobbleX authors did not build it and do not support it.
+
+The build adds a command line to `UnhobbleX.exe`. The install step runs `UnhobbleX.exe --setup-all` and sets up every supported game that it finds. The uninstall step runs `--remove-all` and puts the original files back.
+
+The package installs in `%ProgramFiles%\UnhobbleX`. It downloads the files from the release page of the fork.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

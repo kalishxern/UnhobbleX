@@ -774,7 +774,19 @@ namespace UnhobbleX
         // unpack the game's own core whenever UnhobbleX supports it and the game does not carry a PhysXCore.dll of its own next to the loader (that one
         // would win): every player then runs the same core, whatever PhysX System Software is installed.  GPU PhysX is unaffected: with the NVIDIA setting
         // on GPU the loader takes NVIDIA's runtime build first (physx_loader.c, runtime_first), since the shipped 2009/2010 builds do nothing on current cards.
-        static bool WantsPin(GameInfo g) { var b = Bundle(g); return b != null && b.Support != null && !File.Exists(Path.Combine(g.Dir, "PhysXCore.dll")); }
+        static bool WantsPin(GameInfo g) { var b = Bundle(g); return b != null && b.Support != null && !File.Exists(Path.Combine(g.Dir, "PhysXCore.dll")) && (!NoGameInstallers || PinnedCurrent(g)); }
+
+        // The command line sets this (Cli.cs). It finds game folders by itself, and the setup programs run it with administrator rights.
+        // So it never runs a PhysX installer from a game folder. The panel still does that when a person sets up a game there.
+        internal static bool NoGameInstallers;
+
+        // True when this game has PhysX that only its installer holds, and the command line left that installer alone.
+        internal static bool LeftInstaller(GameInfo g)
+        {
+            if (!NoGameInstallers || g.Dir == null) return false;
+            var b = Bundle(g);
+            return b != null && b.Support != null && !File.Exists(Path.Combine(g.Dir, "PhysXCore.dll")) && !PinnedCurrent(g);
+        }
 
         static bool PinnedCurrent(GameInfo g)
         {
@@ -787,6 +799,7 @@ namespace UnhobbleX
         // copies the files out: nothing is installed or registered, no administrator rights needed).
         static void Pin(GameInfo g)
         {
+            if (NoGameInstallers) throw new InvalidOperationException("The command line does not run the PhysX installer of a game.");
             var b = Bundle(g); string src = Path.GetFullPath(Path.Combine(g.Dir, g.Def.Bundled));
             string tmp = Path.Combine(Path.GetTempPath(), "UnhobbleX_PhysX_" + Guid.NewGuid().ToString("N"));
             string dest = Path.GetDirectoryName(PinnedCore(g)), fresh = dest + ".new";

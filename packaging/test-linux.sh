@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the package steps of an unofficial ZIP on Linux under Wine, with a fake Borderlands 2.
+# Tests the package steps of an unofficial ZIP on Linux under Wine, with a fake Borderlands 2 and a fake Mafia II.
 # It makes a new Wine prefix in a temporary folder and deletes it at the end. It does not use your prefixes.
 #
 # Usage: packaging/test-linux.sh <unofficial ZIP>
@@ -146,5 +146,42 @@ run --remove-all
 [ "$code" -eq 0 ] || fail "--remove-all gave exit code $code."
 [ "$(sha "$game/PhysXLoader.dll")" = "$before" ] || fail "--remove-all did not restore the original loader."
 ok "--remove-all gives exit code 0 and restores the original loader."
+
+# The command line must never run the PhysX installer that comes with a game (see Cli.cs). The fake Mafia II holds a file of the size of
+# its PhysX installer. The file holds random bytes, not an installer. Only the search of the drive can find this game.
+mafia="$work/prefix/drive_c/uhx-test/Mafia II"
+mkdir -p "$mafia/pc" "$mafia/3rd"
+head -c 26978304 /dev/urandom >"$mafia/3rd/PhysX_9.10.0513_SystemSoftware.msi"
+printf 'This is not a program.\n' >"$mafia/pc/mafia2.exe"
+head -c 65536 /dev/urandom >"$mafia/pc/PhysXLoader.dll"
+mafia_before=$(sha "$mafia/pc/PhysXLoader.dll")
+installer_left() {
+    case "$out" in *"could not be unpacked"*) fail "--setup-all gave a file of the game to Windows Installer." ;; esac
+    [ "$code" -eq 0 ] || fail "--setup-all gave exit code $code with the fake Mafia II."
+    printf '%s\n' "$out" | grep -q -F "does not run the PhysX installer of this game" || fail "--setup-all did not say that it left the installer."
+    [ ! -e "$mafia/pc/UnhobbleX_PhysX" ] || fail "--setup-all made a PhysX folder for Mafia II."
+}
+
+run --setup-all
+installer_left
+[ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$mafia_before" ] || fail "--setup-all changed Mafia II without a PhysX that it can use."
+grep -q -F 'Mafia II' "$app/UnhobbleX-data/folders.txt" && fail "--setup-all saved the found folder of Mafia II."
+ok "--setup-all does not run the PhysX installer of a game and does not save its found folder."
+
+# Now the system has a PhysX runtime. Setup uses it and leaves the installer alone. The core holds random bytes of the known size.
+mkdir -p "$work/prefix/drive_c/uhx-test/physx/v2.8.3"
+head -c 3032416 /dev/urandom >"$work/prefix/drive_c/uhx-test/physx/v2.8.3/PhysXCore.dll"
+timeout 600 wine reg add 'HKLM\Software\NVIDIA Corporation\PhysX\Runtimes' /v 'PhysXCore Path' /d 'C:\uhx-test\physx' /f /reg:32 >>"$work/wine.log" 2>&1 ||
+    stop "Wine could not write the registry."
+wineserver -w
+run --setup-all
+installer_left
+[ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$ours" ] || fail "--setup-all did not set up Mafia II with the PhysX of the system."
+ok "--setup-all sets up Mafia II with the PhysX of the system and leaves its PhysX installer alone."
+
+run --remove-all
+[ "$code" -eq 0 ] || fail "--remove-all gave exit code $code with the fake Mafia II."
+[ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$mafia_before" ] || fail "--remove-all did not restore the loader of Mafia II."
+ok "--remove-all restores the original loader of Mafia II."
 
 echo "All checks passed."

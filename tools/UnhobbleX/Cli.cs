@@ -4,6 +4,7 @@
 //   UnhobbleX.exe --setup-all     sets up every supported game that it finds, and turns its PhysX effects on where they are off
 //   UnhobbleX.exe --remove-all    puts the original files back in every game that is set up
 // Exit code: 0 done or nothing to do, 1 a game failed, 2 the command could not start, 3 --setup-all found no supported game.
+// It never runs a PhysX installer that comes with a game (see Installer.NoGameInstallers).
 // This file keeps to C# 5, so that the older csc.exe that comes with Windows can build it.
 using System;
 using System.Collections.Generic;
@@ -22,6 +23,7 @@ namespace UnhobbleX
         public const int Done = 0, GameFailed = 1, CannotStart = 2, NoGame = 3;
         const string ListOption = "--list", SetUpOption = "--setup-all", RemoveOption = "--remove-all", HelpOption = "--help";
         const int MaxLogBytes = 256 * 1024;
+        const string InstallerNote = "  The command line does not run the PhysX installer of this game. Set up the game in the UnhobbleX panel to use its PhysX.";
 
         // The search of the drives looks in the first two folder levels of each local drive.
         // It reads at most this many folders in one folder, and it runs for at most this many seconds.
@@ -53,6 +55,7 @@ namespace UnhobbleX
         public static int Run(string[] args)
         {
             AttachParentConsole();
+            Installer.NoGameInstallers = true;   // before the first search: Inspect reads it
             string command = null, rejected = null;
             foreach (string a in args)
             {
@@ -105,6 +108,7 @@ namespace UnhobbleX
             Say("The command looks in the Steam libraries, in the folders of other stores and in the first two folder levels of each local drive.");
             Say("Close the games before you start.");
             Say("Run the command as administrator if a game folder needs it.");
+            Say("The command does not run the PhysX installer that comes with a game. The panel can do that.");
             Say("In a command prompt, start the program with start /wait to wait for the result.");
             Say("Exit code 0 means done. Exit code 1 means a game failed. Exit code 2 means the command did not start.");
             Say("Exit code 3 means that --setup-all found no supported game.");
@@ -175,7 +179,7 @@ namespace UnhobbleX
         static string StateWord(GameInfo g)
         {
             if (g.Running) return "running";
-            if (!g.CoreOk) return "unsupported build";
+            if (!g.CoreOk) return Installer.LeftInstaller(g) ? "needs the panel" : "unsupported build";
             if (g.State == LoaderState.Original) return "not set up";
             if (g.SetupIncomplete) return "setup incomplete";
             if (g.State == LoaderState.Outdated) return "update needed";
@@ -191,13 +195,15 @@ namespace UnhobbleX
                 Say(name + ": " + StateWord(g) + ".");
                 SayFolder(g);
                 if (!g.CoreOk) Say("  Reason: " + GamesView.FirstSentence(g.CoreText ?? ""));
+                if (Installer.LeftInstaller(g)) Say(InstallerNote);
             }
             if (games.Exists(x => x.Dir != null)) WarnAboutGpuPhysX();
         }
 
         // The games that the Games page finds, and the games that sit in a plain folder on a local drive, for example H:\Mafia II.
         // Only --setup-all keeps a folder that the search of the drives finds. It saves the folder in the list of Browse for Game Folder,
-        // so the panel shows the game too. The other commands change nothing in that list.
+        // so the panel shows the game too. It does not save a game that has its own PhysX installer.
+        // The other commands change nothing in that list.
         static List<GameInfo> Discover(bool keepFolders)
         {
             ReportSearch();
@@ -225,7 +231,9 @@ namespace UnhobbleX
                 games[at] = found;
                 added++;
                 Note("The search of the drives found " + GamesView.DisplayName(found.Def) + " in " + found.Dir + ".");
-                if (keepFolders) Installer.RememberFolder(found.Dir);
+                // The panel lists a saved folder, and it can run the PhysX installer of that game. So a found folder of such a game is not saved.
+                // A person adds the game with Browse for Game Folder.
+                if (keepFolders && found.Def.Bundled == null) Installer.RememberFolder(found.Dir);
             }
             Note("The search of the drives ended. Folders looked at: " + looked + ". Games added to the list: " + added + ". Seconds used: " + (int)clock.Elapsed.TotalSeconds + ".");
         }
@@ -342,15 +350,30 @@ namespace UnhobbleX
                 found++;
                 string name = GamesView.DisplayName(g.Def);
                 if (g.Running) { Say(name + ": failed. The game is running. Close the game first."); SayFolder(g); failed++; continue; }
-                if (!g.CoreOk) { Say(name + ": skipped. " + GamesView.FirstSentence(g.CoreText ?? "")); SayFolder(g); skipped++; continue; }
+                if (!g.CoreOk)
+                {
+                    Say(name + ": skipped. " + GamesView.FirstSentence(g.CoreText ?? ""));
+                    SayFolder(g);
+                    if (Installer.LeftInstaller(g)) Say(InstallerNote);
+                    skipped++;
+                    continue;
+                }
                 bool install = g.State != LoaderState.Current, effects = GamesView.Fixable(g);
-                if (!install && !effects) { Say(name + ": already set up."); SayFolder(g); already++; continue; }
+                if (!install && !effects)
+                {
+                    Say(name + ": already set up.");
+                    SayFolder(g);
+                    if (Installer.LeftInstaller(g)) Say(InstallerNote);
+                    already++;
+                    continue;
+                }
                 try
                 {
                     if (install) GamesView.InstallOne(g);
                     if (effects) Installer.TurnOnPhysXEffects(g);
                     Say(name + ": set up.");
                     SayFolder(g);
+                    if (Installer.LeftInstaller(g)) Say(InstallerNote);
                     setUp++;
                 }
                 catch (Exception ex) { Say(name + ": failed. " + Reason(ex)); SayFolder(g); failed++; }

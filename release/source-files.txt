@@ -124,6 +124,7 @@ tools/UnhobbleX/Cli.cs
 tools/UnhobbleX/Cores.cs
 tools/UnhobbleX/DataFolder.cs
 tools/UnhobbleX/Games.cs
+tools/UnhobbleX/InstallerFiles.cs
 tools/UnhobbleX/LaunchGuard.cs
 tools/UnhobbleX/Modes.cs
 tools/UnhobbleX/Overlay.cs
@@ -139,6 +140,7 @@ installer/UnhobbleX-Setup.nsi
 installer/build.sh
 packaging/make-package.sh
 packaging/test-linux.sh
+packaging/installer-test.cs
 packaging/chocolatey/unhobblex-unofficial.nuspec
 packaging/chocolatey/tools/chocolateyInstall.ps1
 packaging/chocolatey/tools/chocolateyUninstall.ps1

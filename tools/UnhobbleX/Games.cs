@@ -777,7 +777,7 @@ namespace UnhobbleX
         static bool WantsPin(GameInfo g) { var b = Bundle(g); return b != null && b.Support != null && !File.Exists(Path.Combine(g.Dir, "PhysXCore.dll")) && (!NoGameInstallers || PinnedCurrent(g)); }
 
         // The command line sets this (Cli.cs). It finds game folders by itself, and the setup programs run it with administrator rights.
-        // So it never runs a PhysX installer from a game folder. The panel still does that when a person sets up a game there.
+        // So it leaves each PhysX installer in a game folder alone. The panel reads such an installer when a person sets up the game.
         internal static bool NoGameInstallers;
 
         // True when this game has PhysX that only its installer holds, and the command line left that installer alone.
@@ -795,14 +795,18 @@ namespace UnhobbleX
             catch (Exception) { return false; }
         }
 
-        // Unpacks the core, its cooking library and its CUDA runtime DLL from the game's PhysX installer with an administrative install (msiexec /a only
-        // copies the files out: nothing is installed or registered, no administrator rights needed).
+        // A link in this place sends the writes and the deletes of an elevated program into a different folder.
+        static bool IsLink(string folder) { return Directory.Exists(folder) && (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0; }
+
+        // Unpacks the core, its cooking library and its CUDA runtime DLL from the game's PhysX installer. InstallerFiles reads the installer,
+        // and nothing in it runs. A game folder is not a trusted place, and this program can have administrator rights.
         static void Pin(GameInfo g)
         {
-            if (NoGameInstallers) throw new InvalidOperationException("The command line does not run the PhysX installer of a game.");
+            if (NoGameInstallers) throw new InvalidOperationException("The command line does not unpack the PhysX installer of a game.");
             var b = Bundle(g); string src = Path.GetFullPath(Path.Combine(g.Dir, g.Def.Bundled));
             string tmp = Path.Combine(Path.GetTempPath(), "UnhobbleX_PhysX_" + Guid.NewGuid().ToString("N"));
-            string dest = Path.GetDirectoryName(PinnedCore(g)), fresh = dest + ".new";
+            string dest = Path.GetDirectoryName(PinnedCore(g)), fresh = dest + ".new", pin = Path.Combine(g.Dir, PinnedDir);
+            if (IsLink(pin) || IsLink(dest) || IsLink(fresh)) throw new InvalidOperationException("UnhobbleX is installed, but " + pin + " holds a link to a different folder. Delete that link and press Update.");
             Directory.CreateDirectory(tmp);
             try
             {
@@ -817,13 +821,8 @@ namespace UnhobbleX
                     }
                 }
                 string x = Path.Combine(tmp, "x");
-                var psi = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"), "/a \"" + msi + "\" /qn TARGETDIR=\"" + x + "\"") { UseShellExecute = false, CreateNoWindow = true };
-                using (var p = Process.Start(psi))
-                {
-                    if (!p.WaitForExit(180000)) { try { p.Kill(); } catch (Exception) { } throw new TimeoutException("Unpacking the installer took too long."); }
-                    if (p.ExitCode == 1618) throw new InvalidOperationException("Another installation is running. Wait for it to finish and press Update.");
-                    if (p.ExitCode != 0) throw new InvalidOperationException("Windows Installer could not unpack it (error " + p.ExitCode + ").");
-                }
+                Directory.CreateDirectory(x);
+                InstallerFiles.Unpack(msi, x);
                 string core = null;
                 foreach (var c in Directory.GetFiles(x, "PhysXCore.dll", SearchOption.AllDirectories))
                     if (string.Equals(Path.GetFileName(Path.GetDirectoryName(c)), "v" + g.Def.RuntimeVersion, StringComparison.OrdinalIgnoreCase)) { core = c; break; }

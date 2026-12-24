@@ -20,7 +20,7 @@ No NVIDIA SDK or game binaries are needed to build the public application. The S
 
 ## Building the setup program
 
-The setup program is an NSIS installer: `installer/UnhobbleX-Setup.nsi`. It copies UnhobbleX to Program Files and runs `UnhobbleX.exe --setup-all` to set up every supported game. Its uninstaller runs `UnhobbleX.exe --remove-all` first. The command line is in `tools/UnhobbleX/Cli.cs`. It calls the same `Installer` code as the Games page, with one difference. The command line never runs a PhysX installer from a game folder, because it finds folders by itself and can run with administrator rights.
+The setup program is an NSIS installer: `installer/UnhobbleX-Setup.nsi`. It copies UnhobbleX to Program Files and runs `UnhobbleX.exe --setup-all` to set up every supported game. Its uninstaller runs `UnhobbleX.exe --remove-all` first. The command line is in `tools/UnhobbleX/Cli.cs`. It calls the same `Installer` code as the Games page, with one difference. The command line does not unpack a PhysX installer from a game folder, because it finds folders by itself and can run with administrator rights. The panel reads such an installer with `tools/UnhobbleX/InstallerFiles.cs`. Nothing in that installer runs.
 
 The command line finds games like the Games page does. It also looks in the first two folder levels of each local drive, for games in a plain folder such as `H:\Mafia II`. `--setup-all` saves a folder that it finds in `folders.txt`, the list of Browse for Game Folder. It does not save a folder of a game that has its own PhysX installer. The search stops after 30 seconds. It skips network drives, because Windows hides them from a program that runs as administrator.
 
@@ -53,11 +53,11 @@ Release builds stay on Visual Studio, because the exe of `mcs` is not the same a
 1. Build the program: `tools/UnhobbleX/build.sh /tmp/UnhobbleX.exe`.
 2. Run `packaging/make-package.sh <official release ZIP> /tmp/UnhobbleX.exe 0.0.1.2 <output folder>`.
 3. Publish the new ZIP as a prerelease with the tag `unofficial-0.0.1.2`. Enable Issues in your repository for problem reports.
-4. Test the ZIP under Wine: `packaging/test-linux.sh <output folder>/UnhobbleX-0.0.1.2-unofficial-windows.zip`. The test uses a new Wine prefix and two fake games. It also checks that setup runs no PhysX installer of a game. It does not run the PowerShell files.
+4. Test the ZIP under Wine: `packaging/test-linux.sh <output folder>/UnhobbleX-0.0.1.2-unofficial-windows.zip`. The test uses a new Wine prefix and two fake games. It also checks that the command line leaves the PhysX installer of a game alone. With `mcs`, it checks the unpack step of the panel with a test installer (`packaging/installer-test.cs`). It does not run the PowerShell files.
 5. Scoop: copy `scoop/unhobblex-unofficial.json` to the `bucket` folder of your bucket repository.
 6. Chocolatey: in the `chocolatey` folder, run `choco pack`, then `choco push` with your API key. On Linux, the image `chocolatey/choco:latest-linux` has `choco`.
 
-The Scoop package installs in the Scoop folder and keeps `UnhobbleX-data` across updates. Scoop runs without administrator rights, so setup of a game in a protected folder can fail. The Chocolatey package installs in `%ProgramFiles%\UnhobbleX`. The panel saves its data there as after the setup program. Both packages run `--setup-all` after the install and `--remove-all` before the removal.
+The Scoop package installs in the Scoop folder and keeps `UnhobbleX-data` across updates. Scoop runs without administrator rights, so setup of a game in a protected folder can fail. The Chocolatey package installs in `%ProgramFiles%\UnhobbleX`. The panel saves its data there as after the setup program. The Scoop package runs `--setup-all` after the install. The Chocolatey package does that only with the package parameter `/SetupAll`. Both packages run `--remove-all` before the removal.
 
 ## Source layout
 

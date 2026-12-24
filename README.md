@@ -29,7 +29,7 @@ Setup finds the games of the Windows account that runs it. It looks in the same 
 
 If Windows asks for the password of another account, use the panel instead. Do steps 2 and 5 yourself.
 
-**Command line:** `UnhobbleX.exe --setup-all` sets up every supported game that it finds, with the same steps as the Games page and without a window. `--remove-all` puts the original files back in every game. `--list` shows each game and its state. Run it as administrator if a game folder needs it. It does not run the PhysX installer that comes with a game. The panel does that when you set up the game there. On an NVIDIA card with PhysX on the GPU, `--setup-all` and `--list` also print a notice.
+**Command line:** `UnhobbleX.exe --setup-all` sets up every supported game that it finds, with the same steps as the Games page and without a window. `--remove-all` puts the original files back in every game. `--list` shows each game and its state. Run it as administrator if a game folder needs it. It does not unpack the PhysX installer that comes with a game. The panel does that when you set up the game there. On an NVIDIA card with PhysX on the GPU, `--setup-all` and `--list` also print a notice.
 
 In a command prompt, start it with `start /wait` to wait for the result. The exit code is 0 when done and 1 when a game failed. It is 2 when the command did not start and 3 when `--setup-all` found no supported game. The log is `UnhobbleX-data\setup.log`. It lists the places that the command searched and the folder of each game.
 
@@ -55,7 +55,7 @@ UnhobbleX only patches PhysX builds it recognizes. Unsupported builds are left u
 | Mirror's Edge | Mostly works, though some frame spikes still. |
 | Cryostasis Tech Demo | Particle/fluid collision and SPH on supported PhysX 2.7.3 builds. |
 
-For games that use the system-wide PhysX (Metro 2033, Mafia II, Arkham Asylum, Cryostasis), setup unpacks a private copy from the PhysX installer that came with the game, so everyone runs the same build. It doesn't install anything system-wide. Running on a PC that has never had PhysX installed hasn't been fully tested much yet.
+For games that use the system-wide PhysX (Metro 2033, Mafia II, Arkham Asylum, Cryostasis), setup unpacks a private copy from the PhysX installer that came with the game, so everyone runs the same build. UnhobbleX reads that installer and runs nothing from it. It doesn't install anything system-wide. Running on a PC that has never had PhysX installed hasn't been fully tested much yet.
 
 ### What UnhobbleX does 
 

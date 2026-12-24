@@ -4,7 +4,7 @@
 //   UnhobbleX.exe --setup-all     sets up every supported game that it finds, and turns its PhysX effects on where they are off
 //   UnhobbleX.exe --remove-all    puts the original files back in every game that is set up
 // Exit code: 0 done or nothing to do, 1 a game failed, 2 the command could not start, 3 --setup-all found no supported game.
-// It never runs a PhysX installer that comes with a game (see Installer.NoGameInstallers).
+// It leaves each PhysX installer that comes with a game alone (see Installer.NoGameInstallers).
 // This file keeps to C# 5, so that the older csc.exe that comes with Windows can build it.
 using System;
 using System.Collections.Generic;
@@ -23,7 +23,7 @@ namespace UnhobbleX
         public const int Done = 0, GameFailed = 1, CannotStart = 2, NoGame = 3;
         const string ListOption = "--list", SetUpOption = "--setup-all", RemoveOption = "--remove-all", HelpOption = "--help";
         const int MaxLogBytes = 256 * 1024;
-        const string InstallerNote = "  The command line does not run the PhysX installer of this game. Set up the game in the UnhobbleX panel to use its PhysX.";
+        const string InstallerNote = "  The command line does not unpack the PhysX installer of this game. Set up the game in the UnhobbleX panel to use its PhysX.";
 
         // The search of the drives looks in the first two folder levels of each local drive.
         // It reads at most this many folders in one folder, and it runs for at most this many seconds.
@@ -108,7 +108,7 @@ namespace UnhobbleX
             Say("The command looks in the Steam libraries, in the folders of other stores and in the first two folder levels of each local drive.");
             Say("Close the games before you start.");
             Say("Run the command as administrator if a game folder needs it.");
-            Say("The command does not run the PhysX installer that comes with a game. The panel can do that.");
+            Say("The command does not unpack the PhysX installer that comes with a game. The panel can do that.");
             Say("In a command prompt, start the program with start /wait to wait for the result.");
             Say("Exit code 0 means done. Exit code 1 means a game failed. Exit code 2 means the command did not start.");
             Say("Exit code 3 means that --setup-all found no supported game.");
@@ -231,8 +231,8 @@ namespace UnhobbleX
                 games[at] = found;
                 added++;
                 Note("The search of the drives found " + GamesView.DisplayName(found.Def) + " in " + found.Dir + ".");
-                // The panel lists a saved folder, and it can run the PhysX installer of that game. So a found folder of such a game is not saved.
-                // A person adds the game with Browse for Game Folder.
+                // The panel lists a saved folder, and it unpacks the PhysX installer of that game. A person must pick such a folder.
+                // So this command does not save it. The person adds the game with Browse for Game Folder.
                 if (keepFolders && found.Def.Bundled == null) Installer.RememberFolder(found.Dir);
             }
             Note("The search of the drives ended. Folders looked at: " + looked + ". Games added to the list: " + added + ". Seconds used: " + (int)clock.Elapsed.TotalSeconds + ".");

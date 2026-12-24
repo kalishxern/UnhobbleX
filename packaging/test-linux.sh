@@ -4,8 +4,8 @@
 #
 # Usage: packaging/test-linux.sh <unofficial ZIP>
 #   The chocolatey and scoop folders from make-package.sh must be next to the ZIP.
-# Needs: wine with Wine Mono, python3, unzip and sha256sum.
-#   On NixOS: nix-shell -p wineWow64Packages.stableFull python3 unzip
+# Needs: wine with Wine Mono, python3, unzip and sha256sum. The check of the test installer also needs mcs (Mono).
+#   On NixOS: nix-shell -p wineWow64Packages.stableFull mono python3 unzip
 # Set UHX_KEEP=1 to keep the temporary folder.
 # Set UHX_WINE_MONO to a Wine Mono MSI file if your Wine does not have Wine Mono.
 # Exit code: 0 all checks passed, 1 a check failed, 2 the test did not run.
@@ -22,6 +22,7 @@ fail() {
     exit 1
 }
 sha() { sha256sum "$1" | cut -d ' ' -f 1; }
+here=$(dirname "$(realpath "$0")")
 
 [ "$#" -eq 1 ] || stop "Usage: $0 <unofficial ZIP>"
 [ -f "$1" ] || stop "The ZIP does not exist: $1"
@@ -74,11 +75,12 @@ ok "The Chocolatey and Scoop files name this ZIP and its SHA-256."
 
 # The fake game is three folders deep, so only folders.txt leads to it. The files hold no game code and no NVIDIA code.
 # PhysXCore.dll has random bytes, with the size and CRC32 of the Borderlands 2 build that UnhobbleX knows.
+# The same step writes the files of the test installer (see the Mafia II checks), with the size and CRC32 of its PhysX core.
 game_windows='C:\uhx-test\games\Borderlands 2\Binaries\Win32'
 game="$work/prefix/drive_c/uhx-test/games/Borderlands 2/Binaries/Win32"
-mkdir -p "$game" "$app/UnhobbleX-data"
-python3 -I - "$game" <<'PY'
-import os, sys, zlib
+mkdir -p "$game" "$app/UnhobbleX-data" "$work/prefix/drive_c/uhx-test" "$work/installer-files"
+python3 -I - "$game" "$work/installer-files" "$work/prefix/drive_c/uhx-test/test.cab" <<'PY'
+import os, struct, sys, zlib
 
 def last_four(body, target):
     """Returns 4 bytes that give body + bytes the CRC32 value target."""
@@ -100,13 +102,31 @@ def last_four(body, target):
         state = table[n] ^ (state >> 8)
     return bytes(tail)
 
-size, crc = 4318208, 0x986310DD
-body = os.urandom(size - 4)
-core = body + last_four(body, crc)
-assert len(core) == size and zlib.crc32(core) == crc
-for name, data in (("PhysXCore.dll", core), ("PhysXLoader.dll", os.urandom(65536)), ("Borderlands2.exe", b"This is not a program.\n")):
-    with open(os.path.join(sys.argv[1], name), "wb") as f:
+def write(path, data):
+    with open(path, "wb") as f:
         f.write(data)
+
+def random_core(size, crc):
+    body = os.urandom(size - 4)
+    core = body + last_four(body, crc)
+    assert len(core) == size and zlib.crc32(core) == crc
+    return core
+
+for name, data in (("PhysXCore.dll", random_core(4318208, 0x986310DD)), ("PhysXLoader.dll", os.urandom(65536)), ("Borderlands2.exe", b"This is not a program.\n")):
+    write(os.path.join(sys.argv[1], name), data)
+
+# A cabinet without compression that holds the three files of the test installer.
+files = (("core", random_core(3032416, 0xB25965F1)), ("cooking", os.urandom(100000)), ("cudart", os.urandom(50000)))
+entries, body = b"", b""
+for key, data in files:
+    write(os.path.join(sys.argv[2], key), data)
+    entries += struct.pack("<IIHHHH", len(data), len(body), 0, 0x5821, 0, 0x20) + key.encode() + b"\0"
+    body += data
+blocks = [body[i:i + 32768] for i in range(0, len(body), 32768)]
+blocks = b"".join(struct.pack("<IHH", 0, len(b), len(b)) + b for b in blocks), len(blocks)
+start = 36 + 8 + len(entries)
+header = struct.pack("<4sIIIIIBBHHHHH", b"MSCF", 0, start + len(blocks[0]), 0, 36 + 8, 0, 3, 1, 1, len(files), 0, 1, 0)
+write(sys.argv[3], header + struct.pack("<IHH", start, blocks[1], 0) + entries + blocks[0])
 PY
 printf '%s\r\n' "$game_windows" >"$app/UnhobbleX-data/folders.txt"
 
@@ -147,7 +167,7 @@ run --remove-all
 [ "$(sha "$game/PhysXLoader.dll")" = "$before" ] || fail "--remove-all did not restore the original loader."
 ok "--remove-all gives exit code 0 and restores the original loader."
 
-# The command line must never run the PhysX installer that comes with a game (see Cli.cs). The fake Mafia II holds a file of the size of
+# The command line leaves the PhysX installer that comes with a game alone (see Cli.cs). The fake Mafia II holds a file of the size of
 # its PhysX installer. The file holds random bytes, not an installer. Only the search of the drive can find this game.
 mafia="$work/prefix/drive_c/uhx-test/Mafia II"
 mkdir -p "$mafia/pc" "$mafia/3rd"
@@ -156,9 +176,9 @@ printf 'This is not a program.\n' >"$mafia/pc/mafia2.exe"
 head -c 65536 /dev/urandom >"$mafia/pc/PhysXLoader.dll"
 mafia_before=$(sha "$mafia/pc/PhysXLoader.dll")
 installer_left() {
-    case "$out" in *"could not be unpacked"*) fail "--setup-all gave a file of the game to Windows Installer." ;; esac
+    case "$out" in *"could not be unpacked"*) fail "--setup-all unpacked the installer of a game." ;; esac
     [ "$code" -eq 0 ] || fail "--setup-all gave exit code $code with the fake Mafia II."
-    printf '%s\n' "$out" | grep -q -F "does not run the PhysX installer of this game" || fail "--setup-all did not say that it left the installer."
+    printf '%s\n' "$out" | grep -q -F "does not unpack the PhysX installer of this game" || fail "--setup-all did not say that it left the installer."
     [ ! -e "$mafia/pc/UnhobbleX_PhysX" ] || fail "--setup-all made a PhysX folder for Mafia II."
 }
 
@@ -166,7 +186,7 @@ run --setup-all
 installer_left
 [ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$mafia_before" ] || fail "--setup-all changed Mafia II without a PhysX that it can use."
 grep -q -F 'Mafia II' "$app/UnhobbleX-data/folders.txt" && fail "--setup-all saved the found folder of Mafia II."
-ok "--setup-all does not run the PhysX installer of a game and does not save its found folder."
+ok "--setup-all does not unpack the PhysX installer of a game and does not save its found folder."
 
 # Now the system has a PhysX runtime. Setup uses it and leaves the installer alone. The core holds random bytes of the known size.
 mkdir -p "$work/prefix/drive_c/uhx-test/physx/v2.8.3"
@@ -184,4 +204,49 @@ run --remove-all
 [ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$mafia_before" ] || fail "--remove-all did not restore the loader of Mafia II."
 ok "--remove-all restores the original loader of Mafia II."
 
-echo "All checks passed."
+# The Games page reads the PhysX files out of the installer of a game (tools/UnhobbleX/InstallerFiles.cs). The test installer
+# has the size of the Mafia II installer. Windows Installer refuses it, so a return to msiexec fails this check.
+not_run=""
+if command -v mcs >/dev/null; then
+    test_c="$work/prefix/drive_c/uhx-test"
+    mcs -nologo "-out:$test_c/installer-test.exe" "$here/installer-test.cs" >"$work/mcs.log" 2>&1 ||
+        { cat "$work/mcs.log" >&2; stop "mcs could not build installer-test.cs."; }
+    helper() { timeout 900 wine 'C:\uhx-test\installer-test.exe' "$@" >"$work/helper.log" 2>&1; }
+    helper_log() { tr -d '\r' <"$work/helper.log" | tail -n 5 >&2; }
+    msi="$mafia/3rd/PhysX_9.10.0513_SystemSoftware.msi"
+    rm "$msi"
+    helper make 'C:\uhx-test\Mafia II\3rd\PhysX_9.10.0513_SystemSoftware.msi' 'C:\uhx-test\test.cab' ||
+        { helper_log; fail "installer-test did not write the test installer."; }
+    wineserver -w
+    truncate -s 26978304 "$msi"
+
+    setup_mafia() { helper setup 'C:\Program Files\UnhobbleX\UnhobbleX.exe' 'C:\uhx-test\Mafia II'; }
+    setup_mafia || { helper_log; fail "The setup of the Games page failed with the test installer."; }
+    wineserver -w
+    pinned="$mafia/pc/UnhobbleX_PhysX/v2.8.3"
+    [ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$ours" ] || fail "The setup of the Games page did not put the loader in Mafia II."
+    for pair in core:PhysXCore.dll cooking:PhysXCooking.dll cudart:cudart32_30_9.dll; do
+        [ -f "$pinned/${pair#*:}" ] && [ "$(sha "$pinned/${pair#*:}")" = "$(sha "$work/installer-files/${pair%:*}")" ] || fail "The setup did not unpack ${pair#*:}."
+    done
+    ok "The setup of the Games page unpacks the three files from the test installer."
+
+    # A link in place of the PhysX folder. The elevated program must not write through it.
+    rm -rf "$mafia/pc/UnhobbleX_PhysX"
+    mkdir "$work/elsewhere"
+    ln -s "$work/elsewhere" "$mafia/pc/UnhobbleX_PhysX"
+    if helper link 'C:\uhx-test\Mafia II\pc\UnhobbleX_PhysX'; then
+        ! setup_mafia || fail "The setup of the Games page accepted a link in place of the PhysX folder."
+        grep -q -F 'holds a link to a different folder' "$work/helper.log" || { helper_log; fail "The setup did not stop at the link."; }
+        [ -z "$(ls -A "$work/elsewhere")" ] || fail "The setup of the Games page wrote through the link."
+        ok "The setup of the Games page does not write through a link in place of the PhysX folder."
+    else
+        not_run="yes"
+        echo "NOT RUN: this Wine does not show a Linux link as a link, so the link check did not run."
+    fi
+    wineserver -w
+else
+    not_run="yes"
+    echo "NOT RUN: the check of the test installer needs mcs. On NixOS, add mono to the nix-shell packages."
+fi
+
+if [ -z "$not_run" ]; then echo "All checks passed."; else echo "All checks that ran passed. Read the NOT RUN lines."; fi

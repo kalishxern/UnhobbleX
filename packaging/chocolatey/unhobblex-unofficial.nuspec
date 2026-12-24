@@ -12,15 +12,27 @@
     <bugTrackerUrl>https://github.com/kalishxern/UnhobbleX/issues</bugTrackerUrl>
     <licenseUrl>https://github.com/villevu/UnhobbleX/blob/main/LICENSE</licenseUrl>
     <iconUrl>https://cdn.jsdelivr.net/gh/kalishxern/UnhobbleX@f2f243af942ccedb8e16d4abae4d7a5fee52fd08/assets/branding/unhobblex.png</iconUrl>
-    <releaseNotes>https://github.com/kalishxern/UnhobbleX/releases/tag/unofficial-@VERSION@</releaseNotes>
+    <releaseNotes>The install step changes no game unless you add the package parameter `/SetupAll`.
+The panel reads the PhysX files out of the installer of a game and runs nothing from that installer.
+The program stops if a link is in place of its PhysX folder in a game.
+
+Change log of this version: https://github.com/kalishxern/UnhobbleX/releases/tag/unofficial-@VERSION@</releaseNotes>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <tags>unhobblex physx games unofficial</tags>
-    <summary>Unofficial UnhobbleX build. The install step sets up the supported PhysX games.</summary>
+    <summary>Unofficial UnhobbleX build. The install step changes no game unless you ask.</summary>
     <description>This is an unofficial build of UnhobbleX. The UnhobbleX authors did not build it and do not support it.
 
 Discussion with the UnhobbleX author about this setup: https://github.com/villevu/UnhobbleX/pull/30#issuecomment-7905099071
 
-The build adds a command line to `UnhobbleX.exe`. The install step runs `UnhobbleX.exe --setup-all` and sets up every supported game that it finds. It does not run a PhysX installer that comes with a game. The uninstall step runs `--remove-all` and puts the original files back.
+The install step changes no game. Open UnhobbleX from the Start menu, and set up your games there.
+
+To set up each supported game during the install, add the package parameter `/SetupAll`:
+
+`choco install unhobblex-unofficial --params "'/SetupAll'"`
+
+The build adds a command line to `UnhobbleX.exe`. With `/SetupAll`, the install step runs `UnhobbleX.exe --setup-all`. The command line does not unpack a PhysX installer that comes with a game. The panel reads such an installer when you set up the game, and runs nothing from it.
+
+The uninstall step runs `UnhobbleX.exe --remove-all` and puts the original files back in your games.
 
 The package installs in `%ProgramFiles%\UnhobbleX`. It downloads the files from the release page of the fork.</description>
   </metadata>

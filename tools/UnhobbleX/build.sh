@@ -38,7 +38,7 @@ if [ -z "$refs" ]; then
 fi
 [ -f "$refs/mscorlib.dll" ] || { echo "There is no mscorlib.dll in the reference folder $refs." >&2; exit 1; }
 
-sources=(UnhobbleX.cs LaunchGuard.cs Benchmarks.cs BenchmarkVideo.cs RunExplanation.cs Games.cs Cli.cs Mafia2Profile.cs Cores.cs Scenes.cs Overlay.cs OverlayPicker.cs Modes.cs Shortcuts.cs MiniGame.cs DataFolder.cs)
+sources=(UnhobbleX.cs LaunchGuard.cs Benchmarks.cs BenchmarkVideo.cs RunExplanation.cs Games.cs InstallerFiles.cs Cli.cs Mafia2Profile.cs Cores.cs Scenes.cs Overlay.cs OverlayPicker.cs Modes.cs Shortcuts.cs MiniGame.cs DataFolder.cs)
 extra=()
 [ -z "${UNHOBBLEX_RELEASE_INFO:-}" ] || extra=("$UNHOBBLEX_RELEASE_INFO")
 

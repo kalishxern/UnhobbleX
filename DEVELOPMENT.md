@@ -71,7 +71,7 @@ The Scoop package installs in the Scoop folder and keeps `UnhobbleX-data` across
 
 Core identities and safeguards live in the native handlers and `tools/UnhobbleX/Games.cs`. An unrecognized PhysX build should stay on the original path. Keep original/Exact scheduling separate from cosmetic approximation and gameplay-changing modes. The panel/loader shared-memory offsets and version must stay synchronized.
 
-The README's compatibility table is the public support statement. Update it when core coverage, validation status, modes, installation behavior or hotkeys change. Do not copy claims from older private audits into a release without reconciling later results.
+The README's compatibility list is the public support statement. Update it when core coverage, validation status, modes, installation behavior or hotkeys change. Do not copy claims from older private audits into a release without reconciling later results.
 
 ## Where UnhobbleX keeps its files
 

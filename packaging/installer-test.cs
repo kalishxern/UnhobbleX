@@ -66,11 +66,11 @@ static class InstallerTest
         Run(db, "CREATE TABLE `Media` (`DiskId` SHORT NOT NULL, `Cabinet` CHAR(255) PRIMARY KEY `DiskId`)");
 
         Run(db, "INSERT INTO `Directory` (`Directory`, `DefaultDir`) VALUES ('TARGETDIR', 'SourceDir')");
-        string[,] folders = { { "Engine", "TARGETDIR", "Engine" }, { "Version", "Engine", "v283|v2.8.3" }, { "Common", "TARGETDIR", "Common" } };
+        string[,] folders = { { "Engine", "TARGETDIR", "Engine" }, { "Version", "Engine", "v273|v2.7.3" }, { "Common", "TARGETDIR", "Common" } };
         for (int i = 0; i < folders.GetLength(0); i++) Run(db, "INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES ('" + folders[i, 0] + "', '" + folders[i, 1] + "', '" + folders[i, 2] + "')");
 
         // The key in the cabinet, the folder, the name and the size of each file.
-        string[,] files = { { "core", "Version", "PHYSXC~1.DLL|PhysXCore.dll", "3032416" }, { "cooking", "Version", "PhysXCooking.dll", "100000" },
+        string[,] files = { { "core", "Version", "PHYSXC~1.DLL|PhysXCore.dll", "4146456" }, { "cooking", "Version", "PhysXCooking.dll", "100000" },
                             { "cudart", "Common", "cudart32_30_9.dll", "50000" } };
         for (int i = 0; i < files.GetLength(0); i++)
         {

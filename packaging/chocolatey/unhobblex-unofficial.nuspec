@@ -12,7 +12,9 @@
     <bugTrackerUrl>https://github.com/kalishxern/UnhobbleX/issues</bugTrackerUrl>
     <licenseUrl>https://github.com/villevu/UnhobbleX/blob/main/LICENSE</licenseUrl>
     <iconUrl>https://cdn.jsdelivr.net/gh/kalishxern/UnhobbleX@f2f243af942ccedb8e16d4abae4d7a5fee52fd08/assets/branding/unhobblex.png</iconUrl>
-    <releaseNotes>The install step changes no game unless you add the package parameter `/SetupAll`.
+    <releaseNotes>This version uses UnhobbleX 0.0.2 of the author.
+The install step changes no game unless you add the package parameter `/SetupAll`.
+With `/SetupAll`, the install step does not raise the shader model of a game.
 The panel reads the PhysX files out of the installer of a game and runs nothing from that installer.
 The program stops if a link is in place of its PhysX folder in a game.
 

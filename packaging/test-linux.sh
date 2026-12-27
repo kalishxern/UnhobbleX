@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests the package steps of an unofficial ZIP on Linux under Wine, with a fake Borderlands 2 and a fake Mafia II.
+# Tests the package steps of an unofficial ZIP on Linux under Wine, with a fake Borderlands 2, a fake Mafia II and a fake Cryostasis demo.
 # It makes a new Wine prefix in a temporary folder and deletes it at the end. It does not use your prefixes.
 #
 # Usage: packaging/test-linux.sh <unofficial ZIP>
@@ -116,7 +116,8 @@ for name, data in (("PhysXCore.dll", random_core(4318208, 0x986310DD)), ("PhysXL
     write(os.path.join(sys.argv[1], name), data)
 
 # A cabinet without compression that holds the three files of the test installer.
-files = (("core", random_core(3032416, 0xB25965F1)), ("cooking", os.urandom(100000)), ("cudart", os.urandom(50000)))
+write(os.path.join(sys.argv[2], "system273"), random_core(5315112, 0x5C746EF9))
+files = (("core", random_core(4146456, 0x528B2226)), ("cooking", os.urandom(100000)), ("cudart", os.urandom(50000)))
 entries, body = b"", b""
 for key, data in files:
     write(os.path.join(sys.argv[2], key), data)
@@ -188,7 +189,7 @@ installer_left
 grep -q -F 'Mafia II' "$app/UnhobbleX-data/folders.txt" && fail "--setup-all saved the found folder of Mafia II."
 ok "--setup-all does not unpack the PhysX installer of a game and does not save its found folder."
 
-# Now the system has a PhysX runtime. Setup uses it and leaves the installer alone. The core holds random bytes of the known size.
+# Now the system has a PhysX runtime that UnhobbleX does not know. It accepts the PhysX of Mafia II only by its exact SHA-256.
 mkdir -p "$work/prefix/drive_c/uhx-test/physx/v2.8.3"
 head -c 3032416 /dev/urandom >"$work/prefix/drive_c/uhx-test/physx/v2.8.3/PhysXCore.dll"
 timeout 600 wine reg add 'HKLM\Software\NVIDIA Corporation\PhysX\Runtimes' /v 'PhysXCore Path' /d 'C:\uhx-test\physx' /f /reg:32 >>"$work/wine.log" 2>&1 ||
@@ -196,16 +197,32 @@ timeout 600 wine reg add 'HKLM\Software\NVIDIA Corporation\PhysX\Runtimes' /v 'P
 wineserver -w
 run --setup-all
 installer_left
-[ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$ours" ] || fail "--setup-all did not set up Mafia II with the PhysX of the system."
-ok "--setup-all sets up Mafia II with the PhysX of the system and leaves its PhysX installer alone."
+[ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$mafia_before" ] || fail "--setup-all changed Mafia II with a PhysX that UnhobbleX does not know."
+ok "--setup-all leaves Mafia II alone when the PhysX of the system is unknown."
+
+# The fake Cryostasis demo also holds a PhysX installer. UnhobbleX knows the fake PhysX of the system by its size and CRC32.
+cryo="$work/prefix/drive_c/uhx-test/Cryostasis"
+installer="$cryo/PhysX/PhysX_8.11.18_SystemSoftware.exe"
+mkdir -p "$cryo/PhysX" "$work/prefix/drive_c/uhx-test/physx/v2.7.3"
+printf 'This is not a program.\n' >"$cryo/cryostasis.exe"
+printf 'This is not a program.\n' >"$cryo/TechDemoLauncher.exe"
+head -c 35996952 /dev/urandom >"$installer"
+cp "$work/installer-files/system273" "$work/prefix/drive_c/uhx-test/physx/v2.7.3/PhysXCore.dll"
+run --setup-all
+[ "$code" -eq 0 ] || fail "--setup-all gave exit code $code with the fake Cryostasis demo."
+case "$out" in *"could not be unpacked"*) fail "--setup-all unpacked the installer of a game." ;; esac
+[ "$(sha "$cryo/PhysXLoader.dll")" = "$ours" ] || fail "--setup-all did not set up the Cryostasis demo with the PhysX of the system."
+[ ! -e "$cryo/UnhobbleX_PhysX" ] || fail "--setup-all made a PhysX folder for the Cryostasis demo."
+ok "--setup-all sets up the Cryostasis demo with the PhysX of the system and leaves its PhysX installer alone."
 
 run --remove-all
-[ "$code" -eq 0 ] || fail "--remove-all gave exit code $code with the fake Mafia II."
-[ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$mafia_before" ] || fail "--remove-all did not restore the loader of Mafia II."
-ok "--remove-all restores the original loader of Mafia II."
+[ "$code" -eq 0 ] || fail "--remove-all gave exit code $code with the fake games."
+[ ! -e "$cryo/PhysXLoader.dll" ] || fail "--remove-all did not delete the loader that setup added to the Cryostasis demo."
+ok "--remove-all deletes the loader that setup added to the Cryostasis demo."
 
 # The Games page reads the PhysX files out of the installer of a game (tools/UnhobbleX/InstallerFiles.cs). The test installer
-# has the size of the Mafia II installer. Windows Installer refuses it, so a return to msiexec fails this check.
+# has the form of the installer of the Cryostasis demo, a program that holds an MSI. Windows Installer refuses that MSI,
+# so a return to msiexec fails this check.
 not_run=""
 if command -v mcs >/dev/null; then
     test_c="$work/prefix/drive_c/uhx-test"
@@ -213,29 +230,28 @@ if command -v mcs >/dev/null; then
         { cat "$work/mcs.log" >&2; stop "mcs could not build installer-test.cs."; }
     helper() { timeout 900 wine 'C:\uhx-test\installer-test.exe' "$@" >"$work/helper.log" 2>&1; }
     helper_log() { tr -d '\r' <"$work/helper.log" | tail -n 5 >&2; }
-    msi="$mafia/3rd/PhysX_9.10.0513_SystemSoftware.msi"
-    rm "$msi"
-    helper make 'C:\uhx-test\Mafia II\3rd\PhysX_9.10.0513_SystemSoftware.msi' 'C:\uhx-test\test.cab' ||
+    helper make 'C:\uhx-test\test.msi' 'C:\uhx-test\test.cab' ||
         { helper_log; fail "installer-test did not write the test installer."; }
     wineserver -w
-    truncate -s 26978304 "$msi"
+    { head -c 1543052 /dev/zero; cat "$test_c/test.msi"; } >"$installer"
+    truncate -s 35996952 "$installer"
 
-    setup_mafia() { helper setup 'C:\Program Files\UnhobbleX\UnhobbleX.exe' 'C:\uhx-test\Mafia II'; }
-    setup_mafia || { helper_log; fail "The setup of the Games page failed with the test installer."; }
+    setup_cryo() { helper setup 'C:\Program Files\UnhobbleX\UnhobbleX.exe' 'C:\uhx-test\Cryostasis'; }
+    setup_cryo || { helper_log; fail "The setup of the Games page failed with the test installer."; }
     wineserver -w
-    pinned="$mafia/pc/UnhobbleX_PhysX/v2.8.3"
-    [ "$(sha "$mafia/pc/PhysXLoader.dll")" = "$ours" ] || fail "The setup of the Games page did not put the loader in Mafia II."
+    pinned="$cryo/UnhobbleX_PhysX/v2.7.3"
+    [ "$(sha "$cryo/PhysXLoader.dll")" = "$ours" ] || fail "The setup of the Games page did not put the loader in the Cryostasis demo."
     for pair in core:PhysXCore.dll cooking:PhysXCooking.dll cudart:cudart32_30_9.dll; do
         [ -f "$pinned/${pair#*:}" ] && [ "$(sha "$pinned/${pair#*:}")" = "$(sha "$work/installer-files/${pair%:*}")" ] || fail "The setup did not unpack ${pair#*:}."
     done
     ok "The setup of the Games page unpacks the three files from the test installer."
 
     # A link in place of the PhysX folder. The elevated program must not write through it.
-    rm -rf "$mafia/pc/UnhobbleX_PhysX"
+    rm -rf "$cryo/UnhobbleX_PhysX"
     mkdir "$work/elsewhere"
-    ln -s "$work/elsewhere" "$mafia/pc/UnhobbleX_PhysX"
-    if helper link 'C:\uhx-test\Mafia II\pc\UnhobbleX_PhysX'; then
-        ! setup_mafia || fail "The setup of the Games page accepted a link in place of the PhysX folder."
+    ln -s "$work/elsewhere" "$cryo/UnhobbleX_PhysX"
+    if helper link 'C:\uhx-test\Cryostasis\UnhobbleX_PhysX'; then
+        ! setup_cryo || fail "The setup of the Games page accepted a link in place of the PhysX folder."
         grep -q -F 'holds a link to a different folder' "$work/helper.log" || { helper_log; fail "The setup did not stop at the link."; }
         [ -z "$(ls -A "$work/elsewhere")" ] || fail "The setup of the Games page wrote through the link."
         ok "The setup of the Games page does not write through a link in place of the PhysX folder."

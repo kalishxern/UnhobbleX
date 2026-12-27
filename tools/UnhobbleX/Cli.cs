@@ -1,7 +1,8 @@
 // Cli.cs - the command line of UnhobbleX.exe. It sets up or removes every supported game without the panel window.
 // The setup program (installer\UnhobbleX-Setup.nsi) runs it. It calls the same Installer code as the Games page, one game after another.
 //   UnhobbleX.exe --list          shows each supported game and its state
-//   UnhobbleX.exe --setup-all     sets up every supported game that it finds, and turns its PhysX effects on where they are off
+//   UnhobbleX.exe --setup-all     sets up every supported game that it finds, and turns its PhysX effects on where they are off.
+//                                 It never raises the shader model of a game (see Installer.ShaderModelTooLow).
 //   UnhobbleX.exe --remove-all    puts the original files back in every game that is set up
 // Exit code: 0 done or nothing to do, 1 a game failed, 2 the command could not start, 3 --setup-all found no supported game.
 // It leaves each PhysX installer that comes with a game alone (see Installer.NoGameInstallers).
@@ -24,6 +25,7 @@ namespace UnhobbleX
         const string ListOption = "--list", SetUpOption = "--setup-all", RemoveOption = "--remove-all", HelpOption = "--help";
         const int MaxLogBytes = 256 * 1024;
         const string InstallerNote = "  The command line does not unpack the PhysX installer of this game. Set up the game in the UnhobbleX panel to use its PhysX.";
+        const string ShaderNote = "  The PhysX effects of this game need a higher shader model, and old saves can then fail to load. Turn the effects on in the UnhobbleX panel.";
 
         // The search of the drives looks in the first two folder levels of each local drive.
         // It reads at most this many folders in one folder, and it runs for at most this many seconds.
@@ -358,11 +360,14 @@ namespace UnhobbleX
                     skipped++;
                     continue;
                 }
-                bool install = g.State != LoaderState.Current, effects = GamesView.Fixable(g);
+                // A shader model change can stop old saves from loading. Only the panel makes that change, after its warning.
+                bool shader = Installer.ShaderModelTooLow(g);
+                bool install = g.State != LoaderState.Current, effects = GamesView.Fixable(g) && !shader;
                 if (!install && !effects)
                 {
                     Say(name + ": already set up.");
                     SayFolder(g);
+                    if (shader) Say(ShaderNote);
                     if (Installer.LeftInstaller(g)) Say(InstallerNote);
                     already++;
                     continue;
@@ -373,6 +378,7 @@ namespace UnhobbleX
                     if (effects) Installer.TurnOnPhysXEffects(g);
                     Say(name + ": set up.");
                     SayFolder(g);
+                    if (shader) Say(ShaderNote);
                     if (Installer.LeftInstaller(g)) Say(InstallerNote);
                     setUp++;
                 }
